@@ -27,7 +27,7 @@ export const updatePost = (postId, boardData) => {
 };
 
 export const fileUpload = formData => {
-    const result = requestJson(getServerUrl() + '/api/posts/upload/attach-file', {
+    const result = requestJson(getServerUrl() + '/api/images/posts', {
         method: 'POST',
         body: formData,
     });

@@ -43,7 +43,7 @@ const getQueryString = name => {
 const getBoardDetail = async postId => {
     const { ok, data } = await getPost(postId);
     if (!ok)
-        return new Error('게시글 정보를 가져오는데 실패하였습니다.');
+        throw new Error('게시글 정보를 가져오는데 실패하였습니다.');
     return data;
 };
 
@@ -68,11 +68,13 @@ const setBoardDetail = data => {
 
     // 바디 정보
     const contentImgElement = document.querySelector('.contentImg');
-    const fileUrl = data.fileUrl || resolveImageUrl(data.filePath);
+    const fileUrl =
+        data.postImages?.[0] ||
+        data.fileUrl ||
+        resolveImageUrl(data.filePath);
     if (fileUrl) {
-        console.log(fileUrl);
         const img = document.createElement('img');
-        img.src = fileUrl;
+        img.src = resolveImageUrl(fileUrl);
         contentImgElement.appendChild(img);
     }
     const contentElement = document.querySelector('.content');
@@ -145,7 +147,10 @@ const setBoardDetail = data => {
 };
 
 const setBoardModify = async (data, myInfo) => {
-    if (myInfo.idx === data.writerId) {
+    const currentUserId = myInfo.userId ?? myInfo.idx ?? myInfo.id;
+    const postWriterId = data.writerId ?? data.userId;
+
+    if (parseInt(currentUserId, 10) === parseInt(postWriterId, 10)) {
         const modifyElement = document.querySelector('.hidden');
         modifyElement.classList.remove('hidden');
 
@@ -260,9 +265,7 @@ const init = async () => {
 
         const pageData = await getBoardDetail(pageId);
 
-        if (parseInt(pageData.userId, 10) === parseInt(myInfo.userId, 10)) {
-            setBoardModify(pageData, myInfo);
-        }
+        setBoardModify(pageData, myInfo);
         setBoardDetail(pageData);
 
         getBoardComment(pageId).then(data => setBoardComment(data, myInfo));

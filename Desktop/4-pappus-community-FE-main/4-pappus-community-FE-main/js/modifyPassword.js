@@ -96,12 +96,12 @@ const addEventForInputElements = () => {
 const modifyPassword = async () => {
     const { password } = modifyData;
 
-    const { status } = await changePassword(password);
+    const { status } = await changePassword(data.data.userId, password);
 
     if (status == HTTP_CREATED) {
         try {
-            await fetch(`${getServerUrl()}/v1/auth/logout`, {
-                method: 'POST',
+            await fetch(`${getServerUrl()}/api/auth`, {
+                method: 'DELETE',
                 credentials: 'include',
             });
         } catch (error) {

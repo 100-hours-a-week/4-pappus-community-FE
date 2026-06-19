@@ -1,18 +1,17 @@
+import {
+    createPost,
+    fileUpload,
+    getBoardItem,
+    updatePost,
+} from '../api/board-writeRequest.js';
 import Dialog from '../component/dialog/dialog.js';
 import Header from '../component/header/header.js';
 import {
     authCheck,
     getQueryString,
-    getServerUrl,
     prependChild,
     resolveImageUrl,
 } from '../utils/function.js';
-import {
-    createPost,
-    fileUpload,
-    updatePost,
-    getBoardItem,
-} from '../api/board-writeRequest.js';
 
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
@@ -36,6 +35,9 @@ const boardWrite = {
     content: '',
 };
 
+const POST_IMAGE_URLS_KEY = 'postImageUrls';
+const LEGACY_POST_FILE_URL_KEY = 'postFileUrl';
+
 let isModifyMode = false;
 let modifyData = {};
 
@@ -51,14 +53,36 @@ const observeSignupData = () => {
 };
 
 // 엘리먼트 값 가져오기 title, content
+const getPostImageUrls = () => {
+    const imageUrls = localStorage.getItem(POST_IMAGE_URLS_KEY);
+    if (!imageUrls) {
+        const legacyImageUrl = localStorage.getItem(LEGACY_POST_FILE_URL_KEY);
+        return legacyImageUrl ? [legacyImageUrl] : [];
+    }
+
+    try {
+        const parsedImageUrls = JSON.parse(imageUrls);
+        return Array.isArray(parsedImageUrls) ? parsedImageUrls : [];
+    } catch (error) {
+        return [];
+    }
+};
+
+const setPostImageUrls = imageUrls => {
+    localStorage.setItem(POST_IMAGE_URLS_KEY, JSON.stringify(imageUrls));
+    localStorage.removeItem(LEGACY_POST_FILE_URL_KEY);
+};
+
+const clearPostImageUrls = () => {
+    localStorage.removeItem(POST_IMAGE_URLS_KEY);
+    localStorage.removeItem(LEGACY_POST_FILE_URL_KEY);
+};
+
 const getBoardData = () => {
     return {
         title: boardWrite.title,
         content: boardWrite.content,
-        attachFileUrl:
-            localStorage.getItem('postFileUrl') === null
-                ? undefined
-                : localStorage.getItem('postFileUrl'),
+        imageUrls: getPostImageUrls(),
     };
 };
 
@@ -77,8 +101,9 @@ const addBoard = async () => {
         if (!ok) throw new Error('서버 응답 오류');
 
         if (status === HTTP_CREATED) {
-            localStorage.removeItem('postFileUrl');
-            window.location.href = `/html/board.html?id=${data.insertId}`;
+            clearPostImageUrls();
+            const postId = data.postId;
+            window.location.href = `/html/board.html?id=${data.postId}`;
         } else {
             const helperElement = contentHelpElement;
             helperElement.textContent = '제목, 내용을 모두 작성해주세요.';
@@ -94,7 +119,7 @@ const addBoard = async () => {
         if (!ok) throw new Error('서버 응답 오류');
 
         if (status === HTTP_OK) {
-            localStorage.removeItem('postFileUrl');
+            clearPostImageUrls();
             window.location.href = `/html/board.html?id=${postId}`;
         } else {
             Dialog('게시글', '게시글 수정 실패');
@@ -144,12 +169,12 @@ const changeEventHandler = async (event, uid) => {
         try {
             const { ok, data } = await fileUpload(formData);
             if (!ok) throw new Error('서버 응답 오류');
-            localStorage.setItem('postFileUrl', data.fileUrl);
+            setPostImageUrls([data.fileUrl]);
         } catch (error) {
             console.error('업로드 중 오류 발생:', error);
         }
     } else if (uid === 'imagePreviewText') {
-        localStorage.removeItem('postFileUrl');
+        clearPostImageUrls();
         imagePreviewText.style.display = 'none';
     }
 
@@ -192,14 +217,17 @@ const setModifyData = data => {
     titleInput.value = data.title;
     contentInput.value = data.content;
 
-    const fileUrl = data.fileUrl || resolveImageUrl(data.filePath);
+    const fileUrl =
+        data.postImages?.[0] ||
+        data.fileUrl ||
+        resolveImageUrl(data.filePath);
     if (fileUrl) {
         // fileUrl에서 파일 이름만 추출하여 표시
         const fileName = fileUrl.split('/').pop();
         imagePreviewText.innerHTML =
             fileName + `<span class="deleteFile">X</span>`;
         imagePreviewText.style.display = 'block';
-        localStorage.setItem('postFileUrl', fileUrl);
+        setPostImageUrls([fileUrl]);
 
         // 이제 추출된 파일명을 사용하여 File 객체를 생성
         const attachFile = new File(
@@ -226,28 +254,36 @@ const setModifyData = data => {
 };
 
 const init = async () => {
-    const dataResponse = await authCheck();
-    const data = await dataResponse.json();
-    const modifyId = checkModifyMode();
+    const accessToken = localStorage.getItem('accessToken');
+
+    if (!accessToken) {
+        window.location.href = '/html/login.html';
+        return;
+    }
+
+    const data = await authCheck();
+
+    if (data.status !== HTTP_OK) {
+        window.location.href = '/html/login.html';
+        return;
+    }
+
+    const myInfoResult = await data.json();
+    const myInfo = myInfoResult.data ?? myInfoResult;
 
     const profileImage = resolveImageUrl(
-        data.data.profileImageUrl,
+        myInfo.profileImageUrl,
         DEFAULT_PROFILE_IMAGE,
     );
+
+    const modifyId = checkModifyMode();
 
     prependChild(document.body, Header('커뮤니티', 1, profileImage));
 
     if (modifyId) {
         isModifyMode = true;
         modifyData = await getBoardModifyData(modifyId);
-
-        if (data.idx !== modifyData.writerId) {
-            Dialog('권한 없음', '권한이 없습니다.', () => {
-                window.location.href = '/';
-            });
-        } else {
-            setModifyData(modifyData);
-        }
+        setModifyData(modifyData);
     }
 
     addEvent();
