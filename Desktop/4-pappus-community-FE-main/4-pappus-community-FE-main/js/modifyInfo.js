@@ -129,7 +129,7 @@ const changeEventHandler = async (event, uid) => {
             // 파일 업로드를 위한 POST 요청 실행
             try {
                 const { ok, data } = await requestJson(
-                    `${getServerUrl()}/v1/users/upload/profile-image`,
+                    `${getServerUrl()}/api/images/users`,
                     {
                         method: 'POST',
                         body: formData,
@@ -163,7 +163,7 @@ const sendModifyData = async () => {
         if (changeData.nickname === '') {
             Dialog('필수 정보 누락', '닉네임을 입력해주세요.');
         } else {
-            const { status } = await userModify(changeData);
+            const { status } = await userModify(authData.data.userId, changeData);
 
             if (status === HTTP_CREATED) {
                 localStorage.removeItem('profileImageUrl');
@@ -181,12 +181,12 @@ const sendModifyData = async () => {
 // 회원 탈퇴
 const deleteAccount = async () => {
     const callback = async () => {
-        const { status } = await userDelete();
+        const { status } = await userDelete(authData.data.userId);
 
         if (status === HTTP_OK) {
             try {
-                await requestJson(`${getServerUrl()}/v1/auth/logout`, {
-                    method: 'POST',
+                await requestJson(`${getServerUrl()}/api/auth`, {
+                    method: 'DELETE',
                     credentials: 'include',
                 });
             } catch (error) {

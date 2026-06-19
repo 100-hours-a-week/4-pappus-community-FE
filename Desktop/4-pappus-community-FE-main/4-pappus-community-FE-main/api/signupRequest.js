@@ -2,7 +2,7 @@ import { getServerUrl } from '../utils/function.js';
 import { requestJson } from '../utils/request.js';
 
 export const userSignup = async data => {
-    const result = await requestJson(`${getServerUrl()}/api/post`, {
+    const result = await requestJson(`${getServerUrl()}/api/users`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -13,8 +13,9 @@ export const userSignup = async data => {
 };
 
 export const checkEmail = async email => {
+    const query = new URLSearchParams({ email });
     const result = await requestJson(
-        `${getServerUrl()}/v1/users/email/check?email=${email}`,
+        `${getServerUrl()}/api/users/email/check?${query.toString()}`,
         {
             method: 'GET',
             headers: {
@@ -26,8 +27,9 @@ export const checkEmail = async email => {
 };
 
 export const checkNickname = async nickname => {
+    const query = new URLSearchParams({ nickname });
     const result = await requestJson(
-        `${getServerUrl()}/v1/users/nickname/check?nickname=${nickname}`,
+        `${getServerUrl()}/api/users/nickname/check?${query.toString()}`,
         {
             method: 'GET',
             headers: {
@@ -40,7 +42,7 @@ export const checkNickname = async nickname => {
 
 export const fileUpload = async file => {
     const result = await requestJson(
-        `${getServerUrl()}/v1/users/upload/profile-image`,
+        `${getServerUrl()}/api/images/users`,
         {
             method: 'POST',
             body: file,

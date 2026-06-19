@@ -13,15 +13,20 @@ export const deleteComment = (postId, commentId) => {
 };
 
 export const updateComment = (postId, commentId, commentContent) => {
+    const content =
+        typeof commentContent === 'string'
+            ? commentContent
+            : commentContent?.content ?? commentContent?.commentContent;
+
     const result = requestJson(
         `${getServerUrl()}/api/posts/${postId}/comments/${commentId}`,
         {
-            method: 'PATCH',
+            method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
             },
             credentials: 'include',
-            body: JSON.stringify(commentContent),
+            body: JSON.stringify({ content }),
         },
     );
     return result;

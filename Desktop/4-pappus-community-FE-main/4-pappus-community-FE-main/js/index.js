@@ -1,18 +1,18 @@
 import BoardItem from '../component/board/boardItem.js';
 import Dialog from '../component/dialog/dialog.js';
 import Header from '../component/header/header.js';
-import { authCheck, getServerUrl, prependChild, resolveImageUrl } from '../utils/function.js';
+import { authCheck, prependChild, resolveImageUrl } from '../utils/function.js';
 import { getPosts, searchPosts } from '../api/indexRequest.js';
 
 const DEFAULT_PROFILE_IMAGE = '../public/image/profile/default.jpg';
 const HTTP_NOT_AUTHORIZED = 401;
 const SCROLL_THRESHOLD = 0.9;
-const INITIAL_OFFSET = 5;
+const INITIAL_CURSOR = 0;
 const ITEMS_PER_LOAD = 5;
 const DEFAULT_SORT = 'recent';
 let currentKeyword = '';
 let currentSort = DEFAULT_SORT;
-let offset = 0;
+let cursor = INITIAL_CURSOR;
 let isEnd = false;
 let isProcessing = false;
 
@@ -25,13 +25,16 @@ const updateSortVisibility = () => {
 };
 
 // getBoardItem 함수
-const getBoardItem = async (offsetValue = 0, limitValue = 5) => {
+const getBoardItem = async (
+    cursorValue = INITIAL_CURSOR,
+    limitValue = ITEMS_PER_LOAD,
+) => {
     const result =
         currentKeyword.trim() === ''
-            ? await getPosts(offsetValue, limitValue)
+            ? await getPosts(cursorValue, limitValue)
             : await searchPosts(
                   currentKeyword,
-                  offsetValue,
+                  cursorValue,
                   limitValue,
                   currentSort,
               );
@@ -43,7 +46,7 @@ const getBoardItem = async (offsetValue = 0, limitValue = 5) => {
 
 const setBoardItem = boardData => {
     const boardList = document.querySelector('.boardList');
-    if (boardList && boardData) {
+    if (boardList && Array.isArray(boardData)) {
         const itemsHtml = boardData
             .map(data =>
                 BoardItem(
@@ -57,8 +60,11 @@ const setBoardItem = boardData => {
                     data.likeCount,
                 ),
             )
+            .filter(Boolean)
             .join('');
-        boardList.innerHTML += ` ${itemsHtml}`;
+        if (itemsHtml) {
+            boardList.insertAdjacentHTML('beforeend', itemsHtml);
+        }
     }
 };
 
@@ -75,17 +81,27 @@ const loadBoardItems = async ({ reset = false } = {}) => {
 
     try {
         if (reset) {
-            offset = 0;
+            cursor = INITIAL_CURSOR;
             isEnd = false;
             resetBoardList();
         }
-        const items = await getBoardItem(offset, ITEMS_PER_LOAD);
+        const page = await getBoardItem(cursor, ITEMS_PER_LOAD);
+        const items = Array.isArray(page) ? page : page?.posts ?? [];
+
         if (!items || items.length === 0) {
             isEnd = true;
             return;
         }
+
         setBoardItem(items);
-        offset += ITEMS_PER_LOAD;
+
+        const lastItem = items[items.length - 1];
+        cursor = Array.isArray(page)
+            ? lastItem?.id
+            : page.nextCursor ?? lastItem?.id;
+        isEnd = Array.isArray(page)
+            ? items.length < ITEMS_PER_LOAD
+            : !page.hasNext || cursor === null || cursor === undefined;
     } catch (error) {
         console.error('Error fetching items:', error);
         isEnd = true;
@@ -133,8 +149,6 @@ const addSortEvent = () => {
 
 // 스크롤 이벤트 추가
 const addInfinityScrollEvent = () => {
-    offset = INITIAL_OFFSET;
-    isEnd = false;
     isProcessing = false;
 
     window.addEventListener('scroll', async () => {
@@ -150,6 +164,8 @@ const addInfinityScrollEvent = () => {
 const init = async () => {
     try {
         const response = await authCheck();
+        if (!response) return;
+
         const data = await response.json();
         if (response.status === HTTP_NOT_AUTHORIZED) {
             window.location.href = '/html/login.html';

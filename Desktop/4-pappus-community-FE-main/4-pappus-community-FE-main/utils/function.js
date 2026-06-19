@@ -1,8 +1,8 @@
 export const getServerUrl = () => {
     const configUrl =
         typeof window !== 'undefined' &&
-        window.__APP_CONFIG__ &&
-        window.__APP_CONFIG__.API_BASE_URL
+            window.__APP_CONFIG__ &&
+            window.__APP_CONFIG__.API_BASE_URL
             ? String(window.__APP_CONFIG__.API_BASE_URL).trim()
             : '';
 
@@ -12,38 +12,83 @@ export const getServerUrl = () => {
 
     const host = window.location.hostname;
     return host.includes('localhost')
-        ? 'http://localhost:3000'
-        : `http://${host}:3000`;
+        ? 'http://localhost:8080'
+        : `http://${host}:8080`;
 };
 
 export const resolveImageUrl = (url, fallback = null) => {
     if (!url) return fallback;
     if (/^https?:\/\//i.test(url)) return url;
-    return `${getServerUrl()}${url}`;
+    const normalizedPath = url.startsWith('/') ? url : `/${url}`;
+    return `${getServerUrl()}${normalizedPath}`;
 };
 
-export const serverSessionCheck = async () => {
-    const res = await fetch(`${getServerUrl()}/v1/auth/check`, {
-        method: 'GET',
+export const refreshAccessToken = async () => {
+    const res = await fetch(`${getServerUrl()}/api/auth/refreshToken`, {
+        method: 'POST',
         credentials: 'include',
     });
-    return res;
+
+    if (!res.ok) return null;
+
+    const body = await res.json();
+    const accessToken = body?.data?.accessToken || body?.accessToken;
+
+    if (!accessToken) return null;
+
+    localStorage.setItem('accessToken', accessToken);
+
+    return accessToken;
 };
 
 export const authCheck = async () => {
-    const HTTP_OK = 200;
-    const response = await serverSessionCheck();
-    if (!response || response.status !== HTTP_OK)
+    let accessToken = localStorage.getItem('accessToken');
+
+    if (!accessToken) {
+        accessToken = await refreshAccessToken();
+    }
+
+    if (!accessToken) {
         location.href = '/html/login.html';
+        return null;
+    }
+
+    let response = await fetch(`${getServerUrl()}/api/users/me`, {
+        method: 'GET',
+        headers: {
+            Authorization: `Bearer ${accessToken}`,
+        },
+        credentials: 'include',
+    });
+
+    if (response.status === 401) {
+        accessToken = await refreshAccessToken();
+
+        if (!accessToken) {
+            location.href = '/html/login.html';
+            return null;
+        }
+
+        response = await fetch(`${getServerUrl()}/api/users/me`, {
+            method: 'GET',
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+            },
+            credentials: 'include',
+        });
+    }
+
     return response;
 };
 
 export const authCheckReverse = async () => {
-    const response = await serverSessionCheck();
-    if (response && response.ok) {
+    const accessToken = localStorage.getItem('accessToken');
+
+    if (accessToken) {
         location.href = '/';
     }
 };
+
 // 이메일 유효성 검사
 export const validEmail = email => {
     const REGEX =

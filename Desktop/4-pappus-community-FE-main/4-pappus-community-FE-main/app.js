@@ -1,13 +1,13 @@
-import express from 'express';
 import dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
+import express from 'express';
 import { dirname } from 'path';
+import { fileURLToPath } from 'url';
 
 const app = express();
 
 dotenv.config();
 
-const port = 8080;
+const port = 3000;
 
 // 현재 파일의 URL에서 디렉토리 경로를 추출
 const __filename = fileURLToPath(import.meta.url);

@@ -17,8 +17,8 @@ export const userModify = async (userId, changeData) => {
     return result;
 };
 
-export const userModify = async (userId, changeData) => {
-    const result = await requestJson(`${getServerUrl()}/api/users/{userId}`, {
+export const userDelete = async userId => {
+    const result = await requestJson(`${getServerUrl()}/api/users/${userId}`, {
         method: 'DELETE',
         headers: {
             'Content-Type': 'application/json',

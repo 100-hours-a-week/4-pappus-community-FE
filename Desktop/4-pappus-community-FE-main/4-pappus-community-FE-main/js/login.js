@@ -1,12 +1,13 @@
+import { userLogin } from '../api/loginRequest.js';
 import Header from '../component/header/header.js';
 import {
     authCheckReverse,
     prependChild,
     validEmail,
 } from '../utils/function.js';
-import { userLogin } from '../api/loginRequest.js';
 
 const HTTP_OK = 200;
+const HTTP_CREATED = 201;
 const MAX_PASSWORD_LENGTH = 8;
 
 const loginData = {
@@ -22,7 +23,8 @@ const loginClick = async () => {
     const { id: email, password } = loginData;
     const helperTextElement = document.querySelector('.helperText');
 
-    const { ok, status, code } = await userLogin(email, password);
+    const { ok, status, code, data } = await userLogin(email, password);
+
     if (!ok) {
         updateHelperText(
             helperTextElement,
@@ -33,15 +35,8 @@ const loginClick = async () => {
         return;
     }
 
-    if (status !== HTTP_OK) {
-        updateHelperText(
-            helperTextElement,
-            '*입력하신 계정 정보가 정확하지 않았습니다.',
-        );
-        return;
-    }
     updateHelperText(helperTextElement);
-
+    localStorage.setItem('accessToken', data.accessToken);
     location.href = '/html/index.html';
 };
 
